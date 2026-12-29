@@ -273,20 +273,26 @@ class Sending:
             )
 
     async def uploadFileAsync(self, path: str) -> Response:
+        """Read the file at path and return the raw upload response.
+
+        File errors and cancellation propagate. Close the file before the
+        request starts so it is not held open during network I/O.
+        """
         file_name = pathlib.Path(path).name
         content_type = mimetypes.guess_type(file_name)[0]
 
         async with aiofiles.open(path, "rb") as file:
-            return await self.api.raw_request_async(
-                method="POST",
-                url=(
-                    f"{self.api.media}/waInstance{self.api.idInstance}/"
-                    f"uploadFile/{self.api.apiTokenInstance}"
-                ),
-                data=file.read(),
-                headers={"Content-Type": content_type,
-                         "GA-Filename": file_name}
-            )
+            data = await file.read()
+
+        return await self.api.raw_request_async(
+            method="POST",
+            url=(
+                f"{self.api.media}/waInstance{self.api.idInstance}/"
+                f"uploadFile/{self.api.apiTokenInstance}"
+            ),
+            data=data,
+            headers={"Content-Type": content_type, "GA-Filename": file_name}
+        )
 
     def sendLocation(
             self,
