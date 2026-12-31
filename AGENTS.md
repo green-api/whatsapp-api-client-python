@@ -56,7 +56,7 @@ Use this ladder: constructor configuration → consumer composition → existing
 
 Ordinary Response parses only 200; malformed 200 JSON produces the string "[]". Non-200 holds raw error text. Default HTTP errors are logged/returned; raise_errors=True raises GreenAPIError. Sync retries include all verbs; async ordinary requests have no equivalent retry loop. VoIP independently accepts all 2xx and raises on failures.
 
-Webhook handlers run before attempted deletion and are synchronous even in async polling. Call stop/close controls media/signaling, not REST hang-up. Internal socket dispatch is ordered; async user callback completion is not. These distinctions must survive refactors unless deliberately migrated.
+Webhook handlers run before attempted deletion. Async polling also waits for awaitable handler results. Call stop/close controls media/signaling, not REST hang-up. Internal socket dispatch is ordered; async user callback completion is not. These distinctions must survive refactors unless deliberately migrated.
 
 ## 7) Domain decision rules
 
@@ -70,7 +70,7 @@ Webhook handlers run before attempted deletion and are synchronous even in async
 
 ### 7.3 Notification polling and acknowledgment
 
-**When:** touching webhooks.py, receiving.py or queues.py. **Read:** all three and receiving examples without executing them. **Determine:** callback invocation, deletion request shape, exception escape and stop behavior. **Preserve:** callback-before-delete and existing observable contracts pending an explicit correction. Async callbacks are currently not awaited; sync deletion puts receipt in the URL while async puts it in the payload. These are documented discrepancies, not desired new patterns. **Verify:** fake success, handler failure/no deletion, malformed body, deletion failure, empty poll and stop during an in-flight request. Header reset is not in finally; do not claim guaranteed cleanup or exactly-once delivery.
+**When:** touching webhooks.py, receiving.py or queues.py. **Read:** all three and receiving examples without executing them. **Determine:** callback invocation, deletion request shape, exception escape and stop behavior. **Preserve:** callback-before-delete and existing observable contracts pending an explicit correction. Async polling awaits handler results when awaitable. Both deletion methods put the receipt in the URL. **Verify:** fake success, handler failure/no deletion, malformed body, deletion failure, empty poll and stop during an in-flight request. Header reset is not in finally; do not claim guaranteed cleanup or exactly-once delivery.
 
 ### 7.4 VoIP state, signaling and media
 
@@ -120,7 +120,7 @@ RTC requires optional dependencies/local interfaces; report skips. For docs-only
 - Run message/account/group/VoIP examples as smoke tests or use live credentials without explicit isolated test authorization.
 - Commit tokens, account identifiers, private hosts or personal message payloads; print credential-bearing URLs or raw diagnostic bodies.
 - Merge ordinary and VoIP status policies, add retries or move receipt deletion without a compatibility decision and tests.
-- Claim async webhook callbacks are awaited, stop interrupts polling, or close guarantees every task is drained.
+- Claim synchronous polling awaits async callbacks, stop interrupts polling, or close guarantees every task is drained.
 - Rename public camelCase methods for style, assume private fields are stable extension APIs, or grant yourself policy exceptions.
 - Present a consumer-built workflow, White Label product, provider delivery guarantee or licensing permission as a repository feature.
 

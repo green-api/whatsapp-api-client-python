@@ -1,4 +1,5 @@
 import asyncio
+import inspect
 import logging
 from typing import Any, Callable, Optional, TYPE_CHECKING
 
@@ -37,6 +38,11 @@ class Webhooks:
     async def startReceivingNotificationsAsync(
             self, onEvent: Callable[[str, dict], Any]
     ) -> None:
+        """Process notifications in order, awaiting any awaitable returned by onEvent.
+
+        Handler failures and cancellation propagate before receipt deletion.
+        Stopping polling still lets an in-flight notification finish.
+        """
         self._running = True
 
         await self._start_pollingAsync(onEvent)
@@ -129,7 +135,9 @@ class Webhooks:
                     body = response["body"]
                     type_webhook = body["typeWebhook"]
 
-                    handler(type_webhook, body)
+                    result = handler(type_webhook, body)
+                    if inspect.isawaitable(result):
+                        await result
 
                     await self.api.receiving.deleteNotificationAsync(
                         response["receiptId"]
