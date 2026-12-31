@@ -48,15 +48,15 @@ A shared helper refactor can accidentally introduce retries, change multipart fi
 
 `Webhooks.startReceivingNotifications[Async] -> _start_polling[Async] -> Receiving.receiveNotification[Async] -> handler(typeWebhook, body) -> deleteNotification[Async]`.
 
-Start sets `_running=True`; stop only sets it False. Stop does not interrupt an in-flight poll. A 200 with data extracts body/typeWebhook and invokes the handler before attempting deletion. Both variants invoke the handler synchronously: the async variant does **not** await an async callback. Passing a coroutine function can therefore attempt deletion before its processing executes.
+Start sets `_running=True` and stop sets it to False. Stop does not interrupt an in-flight poll. A 200 with data extracts the body and typeWebhook before dispatch. Synchronous polling requires a synchronous handler. Async polling calls the handler once and waits for any awaitable it returns before attempting deletion or polling again. Synchronous handlers that return ordinary values continue to work unchanged.
 
 Only KeyboardInterrupt is caught in the loops. A callback error or malformed event escapes before deletion. A deletion response is ignored; raised deletion failures escape. There is no local acknowledgment retry or exactly-once guarantee. Empty successful async polls sleep 0.1 seconds; synchronous empty polls continue immediately. Non-200 results loop without a dedicated delay (underlying transport policy still applies).
 
 Polling changes the persistent sync Session Connection header to keep-alive and resets it to close after normal loop exit. Reset/logging is not in finally, so exceptions or cancellation can bypass it; the async polling path changes this same sync Session even though async requests use separate sessions. `_running` is not reset on every exceptional exit.
 
-**Existing wire discrepancy:** sync deleteNotification appends receiptId to the DELETE URL. Async deleteNotificationAsync uses the trailing-slash URL and passes receiptId as the request payload. This is source behavior, not a verified provider contract or a recommendation. A correction requires a focused compatibility decision and mock assertions; do not silently normalize it during unrelated edits.
+Both deletion methods append the receipt ID to the [DELETE URL](https://green-api.com/en/docs/api/receiving/technology-http-api/DeleteNotification/) and send no request body. A custom async transport that previously read the receipt from the payload must read it from the last path segment instead.
 
-Moving deletion before processing changes failure recovery. Awaiting callbacks changes ordering and must be deliberate. Existing method smoke tests do not prove callback/ack semantics. Changes need fake receiving tests for successful processing, handler exception, malformed body, empty poll, failed deletion, stop during poll, and sync versus async receipt placement. External redelivery timing remains unverified.
+Previously, an async handler could return a coroutine that never ran before the deletion attempt. Handlers that return a task now delay acknowledgment until the task completes. To leave a notification unacknowledged, propagate the processing error or cancellation. The notification tests cover request shape, ordering, failure, empty polls and stopping during a poll. External redelivery timing remains unverified.
 
 ## 6) VoIP lifecycle
 

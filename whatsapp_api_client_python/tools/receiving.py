@@ -6,6 +6,11 @@ if TYPE_CHECKING:
     from ..API import GreenApi
 
 
+def _delete_notification_url(receipt_id: int) -> str:
+    """Build the DELETE template with the queue receipt in the path."""
+    return "{{host}}/waInstance{{idInstance}}/deleteNotification/{{apiTokenInstance}}/" + str(receipt_id)
+
+
 class Receiving:
     def __init__(self, api: "GreenApi"):
         self.api = api
@@ -42,19 +47,11 @@ class Receiving:
         https://green-api.com/en/docs/api/receiving/technology-http-api/DeleteNotification/
         """
 
-        url = (
-            "{{host}}/waInstance{{idInstance}}/"
-            "deleteNotification/{{apiTokenInstance}}"
-        )
-
-        return self.api.request("DELETE", f"{url}/{receiptId}")
+        return self.api.request("DELETE", _delete_notification_url(receiptId))
 
     async def deleteNotificationAsync(self, receiptId: int) -> Response:
-        return await self.api.requestAsync(
-            "DELETE", 
-            "{{host}}/waInstance{{idInstance}}/deleteNotification/{{apiTokenInstance}}/",
-            receiptId
-        )
+        """Delete the received notification using the same URL as the sync method."""
+        return await self.api.requestAsync("DELETE", _delete_notification_url(receiptId))
 
     def downloadFile(self, chatId: str, idMessage: str) -> Response:
         """
